@@ -1,3 +1,5 @@
+import os
+import sys
 import pandas as pd
 import matplotlib.pyplot as plt
 from datetime import datetime
@@ -159,7 +161,10 @@ def save_individual_plots(csv_file, output_dir="plots"):
 # Main execution
 if __name__ == "__main__":
     
-    csv_filename = r"C:\Users\Administrator\OneDrive - purdue.edu\Documents\python\__pycache__\Research python\Raw Data from IN-MaC Part Runs\DriveShaft_Part16.csv"
+    # Pass the printer CSV as the first argument, or set PRINTER_CSV.
+    csv_filename = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("PRINTER_CSV")
+    if not csv_filename:
+        sys.exit("usage: python 3dPrinter_V1.py <printer_data.csv>  (or set PRINTER_CSV)")
     
     print("3D Printer Data Visualization")
     print(f"Reading data from: {csv_filename}")

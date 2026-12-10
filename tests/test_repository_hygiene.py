@@ -1,3 +1,5 @@
+import hashlib
+import re
 import subprocess
 from pathlib import Path
 
@@ -52,17 +54,49 @@ def test_no_tracked_python_caches_or_runtime_logs():
     assert blocked == []
 
 
+# Salted SHA-256 digests of credentials and host details that appeared in early
+# commits. Only digests are kept here, so this test no longer republishes the
+# values it guards against. The values themselves must still be rotated.
+CREDENTIAL_SALT = "oil-pump-hygiene-v1"
+BLOCKED_DIGESTS = {
+    "87e9d71202163a5db4c712f1285e9a8d6c069ed1c5f3b7824323983b566fb3fd",
+    "21e600caef7c3749e353190dcf05b1bdbe8671bc84f1dabd03a19007e173f231",
+    "6393eb30aebd6cce4a72e4ef37a93fb85ec5e60ea910221cead89c0f664b1591",
+    "7506fffe2525572c3e677fe9256cb6ee17c70de889fa6620bd2806d243596dad",
+}
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_.!@#$%^&*+\-]+")
+
+
+def _digest(token):
+    return hashlib.sha256((CREDENTIAL_SALT + token).encode()).hexdigest()
+
+
+def _candidate_tokens(text):
+    # Whole tokens, plus each token with common trailing punctuation trimmed,
+    # so a value is caught whether or not it is followed by "." or ",".
+    for token in TOKEN_PATTERN.findall(text):
+        yield token
+        trimmed = token.rstrip(".,;")
+        if trimmed != token:
+            yield trimmed
+        for part in re.split(r"[@:]", token):
+            if part and part != token:
+                yield part
+
+
 def test_known_private_credentials_are_not_in_tracked_text_files():
-    blocked_literals = [
-        "ASM21_purdue",
-        "Mango21!",
-        "10.165.42.40",
-        "5cff7493-7b74-4ea2-945b-8eed0441111e",
-    ]
     findings = []
     for path in iter_tracked_text_files():
         text = path.read_text(errors="ignore")
-        for literal in blocked_literals:
-            if literal in text:
-                findings.append(f"{path.relative_to(ROOT)} contains {literal}")
+        hits = {_digest(t) for t in _candidate_tokens(text)} & BLOCKED_DIGESTS
+        if hits:
+            findings.append(f"{path.relative_to(ROOT)} contains {len(hits)} blocked value(s)")
     assert findings == []
+
+
+def test_digest_check_catches_a_planted_value():
+    planted = "sentinel-value-for-hygiene-test"
+    assert _digest(planted) not in BLOCKED_DIGESTS
+    digests = BLOCKED_DIGESTS | {_digest(planted)}
+    text = f'password = "{planted}",'
+    assert {_digest(t) for t in _candidate_tokens(text)} & digests
