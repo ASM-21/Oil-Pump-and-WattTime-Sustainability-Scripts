@@ -5,6 +5,9 @@ import os
 from datetime import datetime
 import re
 
+# NumPy 2.x removed np.trapz in favour of np.trapezoid; support both.
+_trapz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+
 class EnergyAnalyzer:
     """Energy analysis with full debugging and data cleaning"""
     
@@ -146,7 +149,7 @@ class EnergyAnalyzer:
             return 0.0, 0.0
         power_clipped = np.clip(power_w, 0.0, None)
         duration_s = float(times[-1] - times[0])
-        energy_wh = float(np.trapz(power_clipped, times) / 3600.0)
+        energy_wh = float(_trapz(power_clipped, times) / 3600.0)
         return energy_wh, duration_s
 
     def parse_filename(self, filename):
