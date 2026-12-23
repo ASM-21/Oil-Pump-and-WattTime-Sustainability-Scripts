@@ -49,8 +49,8 @@ Key variables:
 ## Suggested smoke checks
 
 ```bash
-python -m pytest tests/test_repository_hygiene.py
-python -m pytest openlca-mcp/tests/test_validation.py
+python -m pytest tests
+python -m pytest openlca-mcp/tests
 ```
 
-The first command is a lightweight repo-health check. The second validates the MCP argument-validation layer and should not need OpenLCA IPC.
+The first command runs the repo-health check and a synthetic-data test of the WattTime forecast-horizon merge (`10_forecast_horizon.py`), which needs `requirements.txt` installed. The second runs the MCP tests; the argument-validation tests need no OpenLCA, and the tests that need a running IPC server skip themselves. CI runs both on every pull request.

@@ -239,7 +239,7 @@ def prepare_forecast_actuals(df_hourly: pd.DataFrame, forecast_path: Path) -> pd
     
     # --- Prepare actuals (small dataset ~118K rows) ---
     df_hourly["point_time"] = pd.to_datetime(df_hourly["point_time"])
-    df_hourly["point_hour"] = df_hourly["point_time"].dt.floor("H")
+    df_hourly["point_hour"] = df_hourly["point_time"].dt.floor("h")
     
     actuals_hourly = df_hourly.groupby(["region", "point_hour"]).agg(
         actual_value=("value_mean", "mean"),
@@ -292,7 +292,7 @@ def prepare_forecast_actuals(df_hourly: pd.DataFrame, forecast_path: Path) -> pd
         # 2. Prepare datetime columns and floor to hour
         fc_region["point_time"] = pd.to_datetime(fc_region["point_time"])
         fc_region["generated_at"] = pd.to_datetime(fc_region["generated_at"])
-        fc_region["point_hour"] = fc_region["point_time"].dt.floor("H")
+        fc_region["point_hour"] = fc_region["point_time"].dt.floor("h")
         
         # 3. Pre-filter: only keep forecasts targeting hours that exist in actuals
         #    This can be a huge reduction if forecast covers more hours than actuals
@@ -306,19 +306,19 @@ def prepare_forecast_actuals(df_hourly: pd.DataFrame, forecast_path: Path) -> pd
             continue
         
         # 4. Drop the original point_time (we only need point_hour from here)
-        fc_region.drop(columns=["point_time"], inplace=True)
+        fc_region = fc_region.drop(columns=["point_time"])
         
         # 5. Deduplicate: keep latest forecast per (point_hour, generation_hour)
         #    Using idxmax to find row with latest generated_at per group.
         #    This is true O(n) — no sort needed, no argsort array allocated.
-        fc_region["gen_hour"] = fc_region["generated_at"].dt.floor("H")
+        fc_region["gen_hour"] = fc_region["generated_at"].dt.floor("h")
         pre_dedup = len(fc_region)
         
         idx_keep = fc_region.groupby(["point_hour", "gen_hour"])["generated_at"].idxmax()
         fc_region = fc_region.loc[idx_keep]
         
         print(f"    Deduplicated: {pre_dedup:,} -> {len(fc_region):,}")
-        fc_region.drop(columns=["gen_hour"], inplace=True)
+        fc_region = fc_region.drop(columns=["gen_hour"])
         
         # 6. Add region column back (was consumed by the groupby or may be missing)
         fc_region["region"] = region
@@ -368,7 +368,7 @@ def prepare_forecast_actuals(df_hourly: pd.DataFrame, forecast_path: Path) -> pd
         ]
         drop_cols = [c for c in chunk.columns if c not in keep_cols]
         if drop_cols:
-            chunk.drop(columns=drop_cols, inplace=True)
+            chunk = chunk.drop(columns=drop_cols)
         
         # 12. Downcast floats before accumulating
         float_cols = chunk.select_dtypes(include=["float64"]).columns
@@ -640,7 +640,7 @@ def analyze_decision_reliability(merged: pd.DataFrame, df_hourly: pd.DataFrame) 
         return pd.DataFrame()
     
     # Group key: one scheduling decision = (region, forecast generation hour)
-    window_data["gen_hour"] = window_data["generated_at"].dt.floor("H")
+    window_data["gen_hour"] = window_data["generated_at"].dt.floor("h")
     group_cols = ["region", "gen_hour"]
     
     # Filter to groups with enough hours to choose from
@@ -714,7 +714,7 @@ def analyze_decision_reliability(merged: pd.DataFrame, df_hourly: pd.DataFrame) 
     decisions["horizon_bucket"] = f"{SCHEDULING_WINDOW_HOURS}h"
     
     # Rename gen_hour for output clarity
-    decisions.rename(columns={"gen_hour": "forecast_time"}, inplace=True)
+    decisions = decisions.rename(columns={"gen_hour": "forecast_time"})
     
     print(f"    Computed {len(decisions):,} decision outcomes")
     
